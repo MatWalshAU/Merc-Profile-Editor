@@ -1,0 +1,77 @@
+﻿<UserControl x:Class="MercProfileEditor.Controls.MercKeyboardControl" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Viewbox Stretch="Uniform">
+        <Canvas Width="856" Height="680" Background="#111111" MouseLeftButtonDown="KeyboardCanvas_MouseLeftButtonDown">
+            <Ellipse x:Name="G_7" Canvas.Left="152" Canvas.Top="88" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="137" Canvas.Top="108.5" Width="110" Text="7" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_8" Canvas.Left="258" Canvas.Top="66" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="243" Canvas.Top="86.5" Width="110" Text="8" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_9" Canvas.Left="364" Canvas.Top="58" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="349" Canvas.Top="78.5" Width="110" Text="9" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_10" Canvas.Left="470" Canvas.Top="70" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="455" Canvas.Top="90.5" Width="110" Text="10" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_11" Canvas.Left="574" Canvas.Top="92" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="559" Canvas.Top="112.5" Width="110" Text="11" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_1" Canvas.Left="132" Canvas.Top="178" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="117" Canvas.Top="198.5" Width="110" Text="1" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_2" Canvas.Left="222" Canvas.Top="152" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="207" Canvas.Top="172.5" Width="110" Text="2" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_3" Canvas.Left="314" Canvas.Top="140" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="299" Canvas.Top="160.5" Width="110" Text="3" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_4" Canvas.Left="406" Canvas.Top="140" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="391" Canvas.Top="160.5" Width="110" Text="4" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_5" Canvas.Left="498" Canvas.Top="156" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="483" Canvas.Top="176.5" Width="110" Text="5" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_6" Canvas.Left="588" Canvas.Top="186" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="573" Canvas.Top="206.5" Width="110" Text="6" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_Q_LOAD" Canvas.Left="762" Canvas.Top="14" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="30" Width="110" Text="Q" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="51" Width="110" Text="LOAD" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_PRT_SCR" Canvas.Left="762" Canvas.Top="100" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="116" Width="110" Text="PRT" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="137" Width="110" Text="SCR" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_Q_SAVE" Canvas.Left="762" Canvas.Top="186" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="202" Width="110" Text="Q" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <TextBlock Canvas.Left="747" Canvas.Top="223" Width="110" Text="SAVE" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_CAPS" Canvas.Left="16" Canvas.Top="262" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="1" Canvas.Top="282.5" Width="110" Text="CAP" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_TAB" Canvas.Left="112" Canvas.Top="262" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="97" Canvas.Top="282.5" Width="110" Text="TAB" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_R" Canvas.Left="606" Canvas.Top="270" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="591" Canvas.Top="290.5" Width="110" Text="R" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_F" Canvas.Left="582" Canvas.Top="360" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="567" Canvas.Top="380.5" Width="110" Text="F" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Ellipse x:Name="G_P" Canvas.Left="764" Canvas.Top="494" Width="80" Height="80" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="749" Canvas.Top="514.5" Width="110" Text="P" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_G" Canvas.Left="680" Canvas.Top="363" Width="118" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="680" Canvas.Top="380.5" Width="110" Text="G" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_T" Canvas.Left="701" Canvas.Top="273" Width="118" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="705" Canvas.Top="290.5" Width="110" Text="T" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_L_ALT" Canvas.Left="72" Canvas.Top="361" Width="136" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="85" Canvas.Top="385.65" Width="110" Text="L ALT" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_L_SHIFT" Canvas.Left="58" Canvas.Top="449" Width="136" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="71" Canvas.Top="473.65" Width="110" Text="L SHFT" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_L_CTRL" Canvas.Left="42" Canvas.Top="543" Width="136" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="55" Canvas.Top="567.65" Width="110" Text="L CTRL" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_V" Canvas.Left="521" Canvas.Top="449" Width="118" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="525" Canvas.Top="466.5" Width="110" Text="V" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_C" Canvas.Left="485" Canvas.Top="594" Width="142" Height="68" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="501" Canvas.Top="608.5" Width="110" Text="C" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_SPACE" Canvas.Left="648" Canvas.Top="595" Width="180" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="683" Canvas.Top="619.65" Width="110" Text="SPACE" TextAlignment="Center" FontFamily="Segoe UI" FontSize="19" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Rectangle x:Name="G_B" Canvas.Left="636" Canvas.Top="498" Width="118" Height="74" RadiusX="34" RadiusY="34" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="640" Canvas.Top="515.5" Width="110" Text="B" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_Q" Data="M208,278 C213,265 225,258 244,258 L310,264 C321,267 322,271 326,283 L336,346 L270,346 C241,345 221,336 210,320 C205,309 204,295 208,278 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="215" Canvas.Top="282.5" Width="110" Text="Q" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_W" Data="M330,270 C373,243 418,243 466,270 L455,342 C415,338 381,336 342,344 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="345" Canvas.Top="278.5" Width="110" Text="W" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_E" Data="M473,273 C507,257 532,258 561,258 C580,265 588,280 592,299 C592,315 576,330 555,340 C535,351 463,341 463,341 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="475" Canvas.Top="282.5" Width="110" Text="E" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_A" Data="M335,357 L337,451 C302,457 275,454 252,442 C236,434 230,419 234,398 C238,378 253,365 280,360 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="235" Canvas.Top="384.5" Width="110" Text="A" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_S" Data="M344,356 C381,349 420,349 455,356 L455,452 C417,460 379,460 344,452 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="345" Canvas.Top="384.5" Width="110" Text="S" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+            <Path x:Name="G_D" Data="M464,356 C499,357 527,363 548,374 C569,386 574,403 562,426 C547,446 514,455 462,452 Z" Fill="#F6F6F6" Stroke="#EEEEEE" StrokeThickness="3"/>
+            <TextBlock Canvas.Left="455" Canvas.Top="384.5" Width="110" Text="D" TextAlignment="Center" FontFamily="Segoe UI" FontSize="30" FontWeight="SemiBold" Foreground="#111111" IsHitTestVisible="False"/>
+        </Canvas>
+    </Viewbox>
+</UserControl>

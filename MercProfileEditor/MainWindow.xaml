@@ -1,0 +1,221 @@
+﻿<Window x:Class="MercProfileEditor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:MercProfileEditor.Controls"
+        Title="Merc Profile Editor"
+        Height="640"
+        Width="950"
+        MinHeight="640"
+        MinWidth="740"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="MainWindow_PreviewKeyDown">
+
+
+    <Grid Margin="15">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="190"/>
+            <ColumnDefinition Width="5"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Profile management panel -->
+        <GroupBox Grid.Column="0"
+          Header="Profiles"
+          Padding="10">
+
+            <DockPanel>
+
+                <StackPanel DockPanel.Dock="Bottom"
+                    Margin="0,5,0,0">
+
+                    <!-- Profile ordering -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="MoveUpButton"
+                        Grid.Column="0"
+                        Content="Move Up"
+                        Width="80"
+                        Height="32"
+                        Click="MoveUp_Click"/>
+
+                        <Button x:Name="MoveDownButton"
+                        Grid.Column="2"
+                        Content="Move Down"
+                                Width="80"
+                        Height="32"
+                        Click="MoveDown_Click"/>
+                    </Grid>
+
+                    <Separator Margin="0,5,0,5"/>
+
+                    <!-- Add and rename -->
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="AddButton"
+                        Grid.Column="0"
+                        Content="Add"
+                                Width="80"
+                        Height="32"
+                        Click="AddProfile_Click"/>
+
+                        <Button x:Name="RenameButton"
+                        Grid.Column="2"
+                        Content="Rename"
+                                Width="80"
+                        Height="32"
+                        Click="RenameProfile_Click"/>
+                    </Grid>
+
+                    <!-- Clone and delete -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="CloneButton"
+                        Grid.Column="0"
+                        Content="Clone"
+                                Width="80"
+                        Height="32"
+                        Click="DuplicateProfile_Click"/>
+
+                        <Button x:Name="DeleteButton"
+                        Grid.Column="2"
+                        Content="Delete"
+                                Width="80"
+                        Height="32"
+                        Click="DeleteProfile_Click"/>
+                    </Grid>
+
+                    <!-- Save profiles -->
+                    <Button x:Name="SaveProfilesButton"
+                    Content="Save Profiles"
+                    Height="30"
+                    Margin="0,10,0,5"
+                    HorizontalAlignment="Stretch"
+                    Click="SaveProfiles_Click"/>
+
+                </StackPanel>
+
+                <!-- Profile list -->
+                <ListBox x:Name="ProfileList"
+                 DisplayMemberPath="Name"
+                 SelectedIndex="0"
+                 SelectionChanged="ProfileList_SelectionChanged"/>
+
+            </DockPanel>
+
+        </GroupBox>
+
+        <!-- Main editor panel -->
+        <GroupBox Grid.Column="2"
+          Header="Key Mapping Editor"
+          Padding="10">
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="160"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Graphical keyboard -->
+                <controls:MercKeyboardControl
+                    x:Name="MercKeyboard"
+                    Grid.Column="0"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    KeySelected="MercKeyboard_KeySelected"/>
+
+                <!-- Key assignment panel -->
+                <GroupBox Grid.Column="2"
+                  Header="Key Assignment"
+                  Padding="12">
+
+                    <StackPanel>
+
+                        <TextBlock Text="Selected Key"
+                           FontWeight="SemiBold"/>
+
+                        <TextBlock x:Name="SelectedKeyText"
+                           Text="None"
+                           FontSize="18"
+                           Margin="0,5,0,15"/>
+
+                        <TextBlock Text="Default Mapping"
+                           FontWeight="SemiBold"/>
+
+                        <TextBlock x:Name="DefaultMappingText"
+                           Text="Select a key"
+                           Margin="0,5,0,15"/>
+
+                        <TextBlock Text="Current Assignment"
+                           FontWeight="SemiBold"/>
+
+                        <TextBlock x:Name="CurrentMappingText"
+                           Text="Select a key"
+                           Margin="0,5,0,15"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+
+                        <Separator Margin="0,5,0,15"/>
+
+                        <Button x:Name="CaptureKeyButton"
+                            Content="Capture Key"
+                            Height="32"
+                            Margin="0,0,0,10"
+                            IsEnabled="False"
+                            Click="CaptureKey_Click"/>
+
+                        <TextBlock Text="Assignment Category"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,5"/>
+
+                        <ComboBox x:Name="AssignmentCategoryCombo"
+                          Height="30"
+                          Margin="0,0,0,10"
+                          IsEnabled="False"
+                          SelectionChanged="AssignmentCategoryCombo_SelectionChanged"/>
+
+                        <ComboBox x:Name="CatalogueAssignmentCombo"
+                          Height="30"
+                          Margin="0,0,0,10"
+                          IsEnabled="False"
+                          SelectionChanged="CatalogueAssignmentCombo_SelectionChanged"/>
+
+                        <Button x:Name="ApplyAssignmentButton"
+                        Content="Apply Assignment"
+                        Height="32"
+                        Margin="0,0,0,10"
+                        IsEnabled="False"
+                        Click="ApplyAssignment_Click"/>
+
+                        <Button x:Name="RestoreDefaultButton"
+                        Content="Restore Default"
+                        Height="32"
+                        IsEnabled="False"
+                        Click="RestoreDefault_Click"/>
+
+                    </StackPanel>
+
+                </GroupBox>
+
+            </Grid>
+
+        </GroupBox>
+
+    </Grid>
+
+</Window>
