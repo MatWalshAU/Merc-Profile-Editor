@@ -181,11 +181,11 @@
 
                         <TextBlock x:Name="CurrentMappingText"
                            Text="Select a key"
-                           Margin="0,5,0,15"
+                           Margin="0,5,0,5"
                            TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
 
-                        <Separator Margin="0,5,0,15"/>
+                        <Separator Margin="0,5,0,5"/>
 
                         <Button x:Name="CaptureKeyButton"
                             Content="Capture Key"
@@ -205,7 +205,10 @@
                           IsEnabled="False"
                           HorizontalAlignment="Stretch"
                           SelectionChanged="AssignmentCategoryCombo_SelectionChanged"/>
-
+                        
+                        <TextBlock Text="Assignment"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,5"/>
                         <ComboBox x:Name="CatalogueAssignmentCombo"
                           Height="30"
                           Margin="0,0,0,10"
