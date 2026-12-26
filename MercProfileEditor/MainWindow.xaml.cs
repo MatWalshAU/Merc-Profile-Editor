@@ -364,6 +364,72 @@ namespace MercProfileEditor
             }
         }
 
+        private void LoadProfiles_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Load Merc Profiles",
+                Filter = "Merc Profile Files (*.json)|*.json",
+                DefaultExt = ".json",
+                CheckFileExists = true
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            try
+            {
+                string json = File.ReadAllText(dialog.FileName);
+
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                };
+
+                MercProfileFile? file =
+                    JsonSerializer.Deserialize<MercProfileFile>(json, options);
+
+                if (file == null)
+                {
+                    MessageBox.Show(
+                        "The selected file does not contain valid profile data.",
+                        "Load Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    return;
+                }
+
+                if (file.FormatVersion != 1)
+                {
+                    MessageBox.Show(
+                        $"Unsupported profile format version: {file.FormatVersion}",
+                        "Load Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    return;
+                }
+
+                MessageBox.Show(
+                    $"Profile file read successfully.\n\n" +
+                    $"Format version: {file.FormatVersion}\n" +
+                    $"Custom profiles: {file.Profiles?.Count ?? 0}\n\n" +
+                    "No profiles have been changed.",
+                    "Load Profiles",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Unable to load profile file:\n{ex.Message}",
+                    "Load Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void ProfileList_SelectionChanged(
             object sender,
             System.Windows.Controls.SelectionChangedEventArgs e)
