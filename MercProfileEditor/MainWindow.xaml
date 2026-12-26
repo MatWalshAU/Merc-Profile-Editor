@@ -8,7 +8,8 @@
         MinHeight="640"
         MinWidth="740"
         WindowStartupLocation="CenterScreen"
-        PreviewKeyDown="MainWindow_PreviewKeyDown">
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
+        Closing="MainWindow_Closing">
 
 
     <Grid Margin="15">
@@ -113,6 +114,13 @@
                     HorizontalAlignment="Stretch"
                     Margin="0,0,0,5"
                     Click="LoadProfiles_Click"/>
+
+                    <Button x:Name="ExportFirmwareButton"
+                    Content="Export Profiles.h"
+                    Height="30"
+                    HorizontalAlignment="Stretch"
+                    Margin="0,5,0,5"
+                    Click="ExportFirmware_Click"/>
 
                 </StackPanel>
 

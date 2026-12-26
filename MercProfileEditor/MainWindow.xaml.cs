@@ -1,5 +1,7 @@
 ﻿using MercProfileEditor.Models;
+using MercProfileEditor.Services;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,6 +23,16 @@ namespace MercProfileEditor
         {
             InitializeComponent();
 
+            WindowStartupLocation = WindowStartupLocation.Manual;
+
+            Left = SystemParameters.WorkArea.Left +
+                   (SystemParameters.WorkArea.Width - Width) / 2;
+
+            Top = SystemParameters.WorkArea.Top +
+                  (SystemParameters.WorkArea.Height - Height) / 2;
+
+            LoadWindowSettings();
+
             MercKeyDefinitions.Validate();
 
             InitializeProfiles();
@@ -31,7 +43,7 @@ namespace MercProfileEditor
             // Populate assignment categories.
             AssignmentCategoryCombo.ItemsSource =
                 MercAssignmentCatalogue.Categories;
-
+            LoadSession();
             UpdateMoveButtons();
         }
 
@@ -63,6 +75,345 @@ namespace MercProfileEditor
                 Name = "Racing"
             });
         }
+
+        private static readonly string SessionDirectory =
+            Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData),
+                "MercProfileEditor");
+
+        private static readonly string SessionFilePath =
+            Path.Combine(
+                SessionDirectory,
+                "session.json");
+
+        private static readonly string WindowSettingsFilePath =
+            Path.Combine(
+                SessionDirectory,
+                "window.json");
+
+        private void LoadWindowSettings()
+        {
+            if (!File.Exists(WindowSettingsFilePath))
+                return;
+
+            try
+            {
+                string json = File.ReadAllText(WindowSettingsFilePath);
+
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                };
+
+                MercWindowSettings? settings =
+                    JsonSerializer.Deserialize<MercWindowSettings>(json, options);
+
+                if (settings == null)
+                    return;
+
+                // Reject invalid dimensions.
+                if (!double.IsFinite(settings.Left) ||
+                    !double.IsFinite(settings.Top) ||
+                    !double.IsFinite(settings.Width) ||
+                    !double.IsFinite(settings.Height) ||
+                    settings.Width < MinWidth ||
+                    settings.Height < MinHeight)
+                {
+                    return;
+                }
+
+                Rect savedBounds = new Rect(
+                    settings.Left,
+                    settings.Top,
+                    settings.Width,
+                    settings.Height);
+
+                // Check whether the saved position is still visible.
+                Rect virtualDesktop = new Rect(
+                    SystemParameters.VirtualScreenLeft,
+                    SystemParameters.VirtualScreenTop,
+                    SystemParameters.VirtualScreenWidth,
+                    SystemParameters.VirtualScreenHeight);
+
+                if (!savedBounds.IntersectsWith(virtualDesktop))
+                    return;
+
+                // Restore the saved window position and dimensions.
+                WindowStartupLocation = WindowStartupLocation.Manual;
+
+                Left = settings.Left;
+                Top = settings.Top;
+                Width = settings.Width;
+                Height = settings.Height;
+
+                if (settings.IsMaximized)
+                {
+                    // Maximise only after the window has been displayed
+                    // at its restored position.
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            WindowState = WindowState.Maximized;
+                        }),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                }
+            }
+            catch
+            {
+                // Invalid settings: retain primary-monitor startup position.
+            }
+        }
+        private void LoadSession()
+        {
+            if (!File.Exists(SessionFilePath))
+                return;
+
+            try
+            {
+                string json = File.ReadAllText(SessionFilePath);
+
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                };
+
+                MercProfileFile? file =
+                    JsonSerializer.Deserialize<MercProfileFile>(json, options);
+
+                if (file == null)
+                    throw new InvalidDataException("Session file is empty.");
+
+                string? validationError = ValidateProfileFile(file);
+
+                if (validationError != null)
+                    throw new InvalidDataException(validationError);
+
+                // Prepare profiles before modifying the live collection.
+                var importedProfiles = new List<MercProfile>();
+
+                foreach (MercSavedProfile savedProfile in file.Profiles)
+                {
+                    var profile = new MercProfile
+                    {
+                        Name = savedProfile.Name,
+                        IsDefault = false
+                    };
+
+                    foreach (var entry in savedProfile.KeyAssignments)
+                    {
+                        profile.KeyAssignments[entry.Key] = new MercKeyAssignment
+                        {
+                            KeyId = entry.Key,
+                            OutputKey = entry.Value.OutputKey,
+                            Modifiers = entry.Value.Modifiers
+                        };
+                    }
+
+                    importedProfiles.Add(profile);
+                }
+
+                // Preserve the built-in Default profile.
+                MercProfile defaultProfile =
+                    _profiles.First(p => p.IsDefault);
+
+                _profiles.Clear();
+                _profiles.Add(defaultProfile);
+
+                foreach (MercProfile profile in importedProfiles)
+                    _profiles.Add(profile);
+
+                ProfileList.SelectedIndex = 0;
+
+                UpdateAssignmentControls();
+                UpdateCurrentAssignment();
+                UpdateCatalogueSelection();
+            }
+            catch (Exception ex)
+            {
+                string recoveryMessage = "";
+
+                try
+                {
+                    // Preserve the invalid session before a new one is saved.
+                    if (File.Exists(SessionFilePath))
+                    {
+                        string timestamp =
+                            DateTime.Now.ToString("yyyyMMdd_HHmmss");
+
+                        string invalidPath = Path.Combine(
+                            SessionDirectory,
+                            $"session_{timestamp}.invalid.json");
+
+                        File.Move(SessionFilePath, invalidPath);
+
+                        recoveryMessage =
+                            $"\n\nThe invalid session was preserved as:\n" +
+                            Path.GetFileName(invalidPath);
+                    }
+                }
+                catch (Exception backupEx)
+                {
+                    recoveryMessage =
+                        $"\n\nUnable to preserve the invalid session:\n" +
+                        backupEx.Message;
+                }
+
+                MessageBox.Show(
+                    $"Unable to restore the previous session:\n{ex.Message}" +
+                    recoveryMessage +
+                    "\n\nThe built-in profiles will be used instead.",
+                    "Session Restore Warning",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        private void SaveSession()
+        {
+            // Build the session data without modifying live profiles.
+            var file = new MercProfileFile
+            {
+                FormatVersion = 1
+            };
+
+            foreach (MercProfile profile in _profiles)
+            {
+                if (profile.IsDefault)
+                    continue;
+
+                var savedProfile = new MercSavedProfile
+                {
+                    Name = profile.Name
+                };
+
+                foreach (var assignment in profile.KeyAssignments)
+                {
+                    savedProfile.KeyAssignments[assignment.Key] =
+                        new MercSavedAssignment
+                        {
+                            OutputKey = assignment.Value.OutputKey,
+                            Modifiers = assignment.Value.Modifiers
+                        };
+                }
+
+                file.Profiles.Add(savedProfile);
+            }
+
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
+
+            string json = JsonSerializer.Serialize(file, options);
+
+            // Ensure the per-user application directory exists.
+            Directory.CreateDirectory(SessionDirectory);
+
+            // Write the new session to a temporary file first.
+            string temporaryPath = SessionFilePath + ".tmp";
+
+            File.WriteAllText(temporaryPath, json);
+
+            try
+            {
+                if (File.Exists(SessionFilePath))
+                {
+                    // Atomically replace the existing session file.
+                    File.Replace(
+                        temporaryPath,
+                        SessionFilePath,
+                        null);
+                }
+                else
+                {
+                    // First run: no previous session exists.
+                    File.Move(
+                        temporaryPath,
+                        SessionFilePath);
+                }
+            }
+            finally
+            {
+                // Remove any leftover temporary file.
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
+
+        private void MainWindow_Closing(
+            object? sender,
+            System.ComponentModel.CancelEventArgs e)
+        {
+            try
+            {
+                SaveSession();
+                SaveWindowSettings();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Unable to save the current session:\n{ex.Message}",
+                    "Session Save Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        private void SaveWindowSettings()
+        {
+            // RestoreBounds contains the normal window dimensions,
+            // even when the window is currently maximised.
+            Rect bounds = RestoreBounds;
+
+            var settings = new MercWindowSettings
+            {
+                Left = bounds.Left,
+                Top = bounds.Top,
+                Width = bounds.Width,
+                Height = bounds.Height,
+                IsMaximized = WindowState == WindowState.Maximized
+            };
+
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
+
+            string json = JsonSerializer.Serialize(settings, options);
+
+            Directory.CreateDirectory(SessionDirectory);
+
+            // Write to a temporary file before replacing the existing file.
+            string temporaryPath = WindowSettingsFilePath + ".tmp";
+
+            File.WriteAllText(temporaryPath, json);
+
+            try
+            {
+                if (File.Exists(WindowSettingsFilePath))
+                {
+                    File.Replace(
+                        temporaryPath,
+                        WindowSettingsFilePath,
+                        null);
+                }
+                else
+                {
+                    File.Move(
+                        temporaryPath,
+                        WindowSettingsFilePath);
+                }
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
+
         private void AddProfile_Click(object sender, RoutedEventArgs e)
         {
             int profileNumber = 1;
@@ -400,22 +751,78 @@ namespace MercProfileEditor
                     return;
                 }
 
-                if (file.FormatVersion != 1)
+                string? validationError = ValidateProfileFile(file);
+
+                if (validationError != null)
                 {
                     MessageBox.Show(
-                        $"Unsupported profile format version: {file.FormatVersion}",
-                        "Load Error",
+                        validationError,
+                        "Invalid Profile File",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
 
                     return;
                 }
 
+                // Prepare imported profiles before changing the current collection.
+                var importedProfiles = new List<MercProfile>();
+
+                foreach (MercSavedProfile savedProfile in file.Profiles)
+                {
+                    var profile = new MercProfile
+                    {
+                        Name = savedProfile.Name,
+                        IsDefault = false
+                    };
+
+                    foreach (var entry in savedProfile.KeyAssignments)
+                    {
+                        profile.KeyAssignments[entry.Key] = new MercKeyAssignment
+                        {
+                            KeyId = entry.Key,
+                            OutputKey = entry.Value.OutputKey,
+                            Modifiers = entry.Value.Modifiers
+                        };
+                    }
+
+                    importedProfiles.Add(profile);
+                }
+
+                // Confirm before replacing existing custom profiles.
+                MessageBoxResult confirmation = MessageBox.Show(
+                    $"Load {importedProfiles.Count} custom profiles?\n\n" +
+                    "This will replace all current custom profiles and their assignments.\n\n" +
+                    "The protected Default profile will remain unchanged.",
+                    "Confirm Load Profiles",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No);
+
+                if (confirmation != MessageBoxResult.Yes)
+                    return;
+
+                // Keep the existing Default profile.
+                MercProfile defaultProfile = _profiles.First(p => p.IsDefault);
+
+                // Replace custom profiles.
+                _profiles.Clear();
+                _profiles.Add(defaultProfile);
+
+                foreach (MercProfile profile in importedProfiles)
+                {
+                    _profiles.Add(profile);
+                }
+
+                // Select Default after loading.
+                ProfileList.SelectedIndex = 0;
+
+                // Refresh the graphical keyboard and assignment controls.
+                UpdateAssignmentControls();
+                UpdateCurrentAssignment();
+                UpdateCatalogueSelection();
+
                 MessageBox.Show(
-                    $"Profile file read successfully.\n\n" +
-                    $"Format version: {file.FormatVersion}\n" +
-                    $"Custom profiles: {file.Profiles?.Count ?? 0}\n\n" +
-                    "No profiles have been changed.",
+                    $"{importedProfiles.Count} custom profiles loaded successfully.",
                     "Load Profiles",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -428,6 +835,86 @@ namespace MercProfileEditor
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
+        }
+
+        private static string? ValidateProfileFile(MercProfileFile file)
+        {
+            if (file.FormatVersion != 1)
+                return "Unsupported profile format version.";
+
+            if (file.Profiles == null)
+                return "The profile list is missing.";
+
+            var names = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+
+            var validKeyIds = new HashSet<string>(
+                MercKeyDefinitions.All.Select(k => k.Id),
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (MercSavedProfile profile in file.Profiles)
+            {
+                if (profile == null)
+                    return "The file contains an invalid profile entry.";
+
+                if (string.IsNullOrWhiteSpace(profile.Name))
+                    return "A profile has an empty name.";
+
+                if (profile.Name.Length > 14)
+                    return $"Profile name '{profile.Name}' exceeds 14 characters.";
+
+                if (profile.Name.Equals(
+                    "Default",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return "The protected Default profile cannot be imported.";
+                }
+
+                if (!names.Add(profile.Name))
+                    return $"Duplicate profile name: {profile.Name}";
+
+                if (profile.KeyAssignments == null)
+                    return $"Profile '{profile.Name}' has no assignment collection.";
+
+                foreach (var assignment in profile.KeyAssignments)
+                {
+                    if (!validKeyIds.Contains(assignment.Key))
+                    {
+                        return
+                            $"Unknown gaming key ID '{assignment.Key}' " +
+                            $"in profile '{profile.Name}'.";
+                    }
+
+                    if (assignment.Value == null)
+                    {
+                        return
+                            $"Invalid assignment for '{assignment.Key}' " +
+                            $"in profile '{profile.Name}'.";
+                    }
+
+                    // Match firmware v1.2 output validation.
+                    byte outputKey = assignment.Value.OutputKey;
+                    byte modifiers = assignment.Value.Modifiers;
+
+                    bool validKey =
+                        outputKey >= 0x04 &&
+                        outputKey <= 0xA4;
+
+                    bool modifierOnly =
+                        outputKey == 0 &&
+                        modifiers != 0;
+
+                    if (!validKey && !modifierOnly)
+                    {
+                        return
+                            $"Invalid HID output 0x{outputKey:X2} " +
+                            $"for '{assignment.Key}' " +
+                            $"in profile '{profile.Name}'.";
+                    }
+                }
+            }
+
+            return null;
         }
 
         private void ProfileList_SelectionChanged(
@@ -511,6 +998,115 @@ namespace MercProfileEditor
                 currentIndex >= 1 &&
                 currentIndex < _profiles.Count - 1;
         }
+
+        private void ExportFirmware_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // Build a temporary file model for validation.
+                var validationFile = new MercProfileFile
+                {
+                    FormatVersion = 1
+                };
+
+                foreach (MercProfile profile in _profiles)
+                {
+                    if (profile.IsDefault)
+                        continue;
+
+                    var savedProfile = new MercSavedProfile
+                    {
+                        Name = profile.Name
+                    };
+
+                    foreach (var assignment in profile.KeyAssignments)
+                    {
+                        savedProfile.KeyAssignments[assignment.Key] =
+                            new MercSavedAssignment
+                            {
+                                OutputKey = assignment.Value.OutputKey,
+                                Modifiers = assignment.Value.Modifiers
+                            };
+                    }
+
+                    validationFile.Profiles.Add(savedProfile);
+                }
+
+                // Reject invalid profiles before generating firmware.
+                string? validationError =
+                    ValidateProfileFile(validationFile);
+
+                if (validationError != null)
+                {
+                    MessageBox.Show(
+                        validationError,
+                        "Firmware Export Validation",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                // Generate only after validation succeeds.
+                string firmwareHeader =
+                    MercFirmwareExporter.Generate(_profiles);
+
+                var dialog = new SaveFileDialog
+                {
+                    Title = "Export Firmware Profiles",
+                    Filter = "C++ Header Files (*.h)|*.h",
+                    DefaultExt = ".h",
+                    AddExtension = true,
+                    FileName = "Profiles.h"
+                };
+
+                if (dialog.ShowDialog() != true)
+                    return;
+
+                string outputPath = dialog.FileName;
+                string temporaryPath = outputPath + ".tmp";
+
+                try
+                {
+                    // Write the complete header before replacing the destination.
+                    File.WriteAllText(temporaryPath, firmwareHeader);
+
+                    if (File.Exists(outputPath))
+                    {
+                        File.Replace(
+                            temporaryPath,
+                            outputPath,
+                            null);
+                    }
+                    else
+                    {
+                        File.Move(
+                            temporaryPath,
+                            outputPath);
+                    }
+                }
+                finally
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
+
+                MessageBox.Show(
+                    "Firmware profile configuration exported successfully.",
+                    "Export Complete",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Unable to export firmware profiles:\n{ex.Message}",
+                    "Export Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void MercKeyboard_KeySelected(
         object? sender,
         string keyId)
