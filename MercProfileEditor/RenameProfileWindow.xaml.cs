@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using System.Linq;
 
 namespace MercProfileEditor
 {
@@ -25,6 +26,17 @@ namespace MercProfileEditor
             {
                 MessageBox.Show(
                     "Profile name cannot be empty.",
+                    "Invalid Profile Name",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+            // Reject control characters in profile names.
+            if (newName.Any(char.IsControl))
+            {
+                MessageBox.Show(
+                    "Profile names cannot contain control characters.",
                     "Invalid Profile Name",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);

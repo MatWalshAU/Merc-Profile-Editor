@@ -16,8 +16,10 @@ namespace MercProfileEditor
     {
         private readonly ObservableCollection<MercProfile> _profiles = new();
         private bool _isCapturingKey;
-        private MercAssignmentOption? _capturedOption;
         private (byte OutputKey, byte Modifiers)? _pendingCustomCapture;
+        private bool _preserveFailedSession;
+        private bool _updatingCatalogueSelection;
+
 
         public MainWindow()
         {
@@ -130,13 +132,21 @@ namespace MercProfileEditor
                     settings.Height);
 
                 // Check whether the saved position is still visible.
-                Rect virtualDesktop = new Rect(
-                    SystemParameters.VirtualScreenLeft,
-                    SystemParameters.VirtualScreenTop,
-                    SystemParameters.VirtualScreenWidth,
-                    SystemParameters.VirtualScreenHeight);
+                // Check whether the saved window intersects a connected monitor.
+                bool isVisible = System.Windows.Forms.Screen.AllScreens.Any(screen =>
+                {
+                    var bounds = screen.WorkingArea;
 
-                if (!savedBounds.IntersectsWith(virtualDesktop))
+                    Rect monitorBounds = new Rect(
+                        bounds.Left,
+                        bounds.Top,
+                        bounds.Width,
+                        bounds.Height);
+
+                    return savedBounds.IntersectsWith(monitorBounds);
+                });
+
+                if (!isVisible)
                     return;
 
                 // Restore the saved window position and dimensions.
@@ -190,44 +200,11 @@ namespace MercProfileEditor
                     throw new InvalidDataException(validationError);
 
                 // Prepare profiles before modifying the live collection.
-                var importedProfiles = new List<MercProfile>();
+                List<MercProfile> importedProfiles =
+                    CreateProfilesFromFile(file);
 
-                foreach (MercSavedProfile savedProfile in file.Profiles)
-                {
-                    var profile = new MercProfile
-                    {
-                        Name = savedProfile.Name,
-                        IsDefault = false
-                    };
-
-                    foreach (var entry in savedProfile.KeyAssignments)
-                    {
-                        profile.KeyAssignments[entry.Key] = new MercKeyAssignment
-                        {
-                            KeyId = entry.Key,
-                            OutputKey = entry.Value.OutputKey,
-                            Modifiers = entry.Value.Modifiers
-                        };
-                    }
-
-                    importedProfiles.Add(profile);
-                }
-
-                // Preserve the built-in Default profile.
-                MercProfile defaultProfile =
-                    _profiles.First(p => p.IsDefault);
-
-                _profiles.Clear();
-                _profiles.Add(defaultProfile);
-
-                foreach (MercProfile profile in importedProfiles)
-                    _profiles.Add(profile);
-
-                ProfileList.SelectedIndex = 0;
-
-                UpdateAssignmentControls();
-                UpdateCurrentAssignment();
-                UpdateCatalogueSelection();
+                // Restore the previous custom profiles.
+                ReplaceCustomProfiles(importedProfiles);
             }
             catch (Exception ex)
             {
@@ -254,9 +231,14 @@ namespace MercProfileEditor
                 }
                 catch (Exception backupEx)
                 {
+                    // Do not overwrite the original session on application exit.
+                    _preserveFailedSession = true;
+
                     recoveryMessage =
                         $"\n\nUnable to preserve the invalid session:\n" +
-                        backupEx.Message;
+                        backupEx.Message +
+                        "\n\nAutomatic session saving has been disabled " +
+                        "for this application session.";
                 }
 
                 MessageBox.Show(
@@ -272,33 +254,7 @@ namespace MercProfileEditor
         private void SaveSession()
         {
             // Build the session data without modifying live profiles.
-            var file = new MercProfileFile
-            {
-                FormatVersion = 1
-            };
-
-            foreach (MercProfile profile in _profiles)
-            {
-                if (profile.IsDefault)
-                    continue;
-
-                var savedProfile = new MercSavedProfile
-                {
-                    Name = profile.Name
-                };
-
-                foreach (var assignment in profile.KeyAssignments)
-                {
-                    savedProfile.KeyAssignments[assignment.Key] =
-                        new MercSavedAssignment
-                        {
-                            OutputKey = assignment.Value.OutputKey,
-                            Modifiers = assignment.Value.Modifiers
-                        };
-                }
-
-                file.Profiles.Add(savedProfile);
-            }
+            MercProfileFile file = CreateProfileFile();
 
             var options = new JsonSerializerOptions
             {
@@ -346,16 +302,33 @@ namespace MercProfileEditor
             object? sender,
             System.ComponentModel.CancelEventArgs e)
         {
+            // Save profiles unless a failed recovery must be preserved.
+            if (!_preserveFailedSession)
+            {
+                try
+                {
+                    SaveSession();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"Unable to save the current session:\n{ex.Message}",
+                        "Session Save Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+            }
+
+            // Window settings must save independently of profile data.
             try
             {
-                SaveSession();
                 SaveWindowSettings();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"Unable to save the current session:\n{ex.Message}",
-                    "Session Save Error",
+                    $"Unable to save window settings:\n{ex.Message}",
+                    "Window Settings Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
@@ -642,6 +615,95 @@ namespace MercProfileEditor
             ProfileList.SelectedItem = duplicatedProfile;
         }
 
+        private MercProfileFile CreateProfileFile()
+        {
+            var file = new MercProfileFile
+            {
+                FormatVersion = 1,
+                Profiles = new()
+            };
+
+            foreach (MercProfile profile in _profiles)
+            {
+                if (profile.IsDefault)
+                    continue;
+
+                var savedProfile = new MercSavedProfile
+                {
+                    Name = profile.Name,
+                    KeyAssignments = new()
+                };
+
+                foreach (var assignment in profile.KeyAssignments)
+                {
+                    savedProfile.KeyAssignments[assignment.Key] =
+                        new MercSavedAssignment
+                        {
+                            OutputKey = assignment.Value.OutputKey,
+                            Modifiers = assignment.Value.Modifiers
+                        };
+                }
+
+                file.Profiles.Add(savedProfile);
+            }
+
+            return file;
+        }
+
+        private static List<MercProfile> CreateProfilesFromFile(
+            MercProfileFile file)
+        {
+            var importedProfiles = new List<MercProfile>();
+
+            foreach (MercSavedProfile savedProfile in file.Profiles)
+            {
+                var profile = new MercProfile
+                {
+                    Name = savedProfile.Name,
+                    IsDefault = false
+                };
+
+                foreach (var entry in savedProfile.KeyAssignments)
+                {
+                    profile.KeyAssignments[entry.Key] = new MercKeyAssignment
+                    {
+                        KeyId = entry.Key,
+                        OutputKey = entry.Value.OutputKey,
+                        Modifiers = entry.Value.Modifiers
+                    };
+                }
+
+                importedProfiles.Add(profile);
+            }
+
+            return importedProfiles;
+        }
+
+        private void ReplaceCustomProfiles(
+            List<MercProfile> importedProfiles)
+        {
+            // Preserve the existing protected Default profile.
+            MercProfile defaultProfile =
+                _profiles.First(p => p.IsDefault);
+
+            // Replace all custom profiles.
+            _profiles.Clear();
+            _profiles.Add(defaultProfile);
+
+            foreach (MercProfile profile in importedProfiles)
+            {
+                _profiles.Add(profile);
+            }
+
+            // Select Default and refresh the interface.
+            ProfileList.SelectedIndex = 0;
+
+            UpdateMoveButtons();
+            UpdateAssignmentControls();
+            UpdateCurrentAssignment();
+            UpdateKeyboardColours();
+            UpdateCatalogueSelection();
+        }
         private void SaveProfiles_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new SaveFileDialog
@@ -658,36 +720,8 @@ namespace MercProfileEditor
 
             try
             {
-                // Create a separate serialisable file model.
-                var file = new MercProfileFile
-                {
-                    FormatVersion = 1
-                };
-
-                // The Default profile is built into the application.
-                // Only save custom profiles.
-                foreach (MercProfile profile in _profiles)
-                {
-                    if (profile.IsDefault)
-                        continue;
-
-                    var savedProfile = new MercSavedProfile
-                    {
-                        Name = profile.Name
-                    };
-
-                    foreach (var assignment in profile.KeyAssignments)
-                    {
-                        savedProfile.KeyAssignments[assignment.Key] =
-                            new MercSavedAssignment
-                            {
-                                OutputKey = assignment.Value.OutputKey,
-                                Modifiers = assignment.Value.Modifiers
-                            };
-                    }
-
-                    file.Profiles.Add(savedProfile);
-                }
+                // Create the serialisable profile data.
+                MercProfileFile file = CreateProfileFile();
 
                 var options = new JsonSerializerOptions
                 {
@@ -765,28 +799,8 @@ namespace MercProfileEditor
                 }
 
                 // Prepare imported profiles before changing the current collection.
-                var importedProfiles = new List<MercProfile>();
-
-                foreach (MercSavedProfile savedProfile in file.Profiles)
-                {
-                    var profile = new MercProfile
-                    {
-                        Name = savedProfile.Name,
-                        IsDefault = false
-                    };
-
-                    foreach (var entry in savedProfile.KeyAssignments)
-                    {
-                        profile.KeyAssignments[entry.Key] = new MercKeyAssignment
-                        {
-                            KeyId = entry.Key,
-                            OutputKey = entry.Value.OutputKey,
-                            Modifiers = entry.Value.Modifiers
-                        };
-                    }
-
-                    importedProfiles.Add(profile);
-                }
+                List<MercProfile> importedProfiles =
+                    CreateProfilesFromFile(file);
 
                 // Confirm before replacing existing custom profiles.
                 MessageBoxResult confirmation = MessageBox.Show(
@@ -801,25 +815,8 @@ namespace MercProfileEditor
                 if (confirmation != MessageBoxResult.Yes)
                     return;
 
-                // Keep the existing Default profile.
-                MercProfile defaultProfile = _profiles.First(p => p.IsDefault);
-
-                // Replace custom profiles.
-                _profiles.Clear();
-                _profiles.Add(defaultProfile);
-
-                foreach (MercProfile profile in importedProfiles)
-                {
-                    _profiles.Add(profile);
-                }
-
-                // Select Default after loading.
-                ProfileList.SelectedIndex = 0;
-
-                // Refresh the graphical keyboard and assignment controls.
-                UpdateAssignmentControls();
-                UpdateCurrentAssignment();
-                UpdateCatalogueSelection();
+                // Replace the current custom profiles.
+                ReplaceCustomProfiles(importedProfiles);
 
                 MessageBox.Show(
                     $"{importedProfiles.Count} custom profiles loaded successfully.",
@@ -862,6 +859,22 @@ namespace MercProfileEditor
 
                 if (profile.Name.Length > 14)
                     return $"Profile name '{profile.Name}' exceeds 14 characters.";
+
+                // Reject leading or trailing whitespace.
+                if (profile.Name != profile.Name.Trim())
+                {
+                    return
+                        $"Profile name '{profile.Name}' contains " +
+                        "leading or trailing whitespace.";
+                }
+
+                // Reject control characters.
+                if (profile.Name.Any(char.IsControl))
+                {
+                    return
+                        $"Profile name '{profile.Name}' contains " +
+                        "unsupported control characters.";
+                }
 
                 if (profile.Name.Equals(
                     "Default",
@@ -921,12 +934,19 @@ namespace MercProfileEditor
             object sender,
             System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            _pendingCustomCapture = null;
-            _capturedOption = null;
-
-            if (CaptureKeyButton != null)
+            // Cancel any active capture when changing profiles.
+            if (_isCapturingKey)
             {
-                CaptureKeyButton.Content = "Capture Key";
+                CancelKeyCapture();
+            }
+            else
+            {
+                _pendingCustomCapture = null;
+
+                if (CaptureKeyButton != null)
+                {
+                    CaptureKeyButton.Content = "Capture Key";
+                }
             }
             UpdateMoveButtons();
             UpdateAssignmentControls();
@@ -1004,33 +1024,7 @@ namespace MercProfileEditor
             try
             {
                 // Build a temporary file model for validation.
-                var validationFile = new MercProfileFile
-                {
-                    FormatVersion = 1
-                };
-
-                foreach (MercProfile profile in _profiles)
-                {
-                    if (profile.IsDefault)
-                        continue;
-
-                    var savedProfile = new MercSavedProfile
-                    {
-                        Name = profile.Name
-                    };
-
-                    foreach (var assignment in profile.KeyAssignments)
-                    {
-                        savedProfile.KeyAssignments[assignment.Key] =
-                            new MercSavedAssignment
-                            {
-                                OutputKey = assignment.Value.OutputKey,
-                                Modifiers = assignment.Value.Modifiers
-                            };
-                    }
-
-                    validationFile.Profiles.Add(savedProfile);
-                }
+                MercProfileFile validationFile = CreateProfileFile();
 
                 // Reject invalid profiles before generating firmware.
                 string? validationError =
@@ -1113,7 +1107,6 @@ namespace MercProfileEditor
             {
                 // Discard any unapplied capture when selecting another Merc key.
                 _pendingCustomCapture = null;
-                _capturedOption = null;
 
                 if (_isCapturingKey)
                 {
@@ -1250,65 +1243,73 @@ namespace MercProfileEditor
             {
                 return;
             }
-            // Clear the previous selection.
-            AssignmentCategoryCombo.SelectedItem = null;
-            CatalogueAssignmentCombo.SelectedItem = null;
+            _updatingCatalogueSelection = true;
 
-            string? keyId = MercKeyboard.SelectedKeyId;
+            try
+                {
+                    // Clear the previous selection.
+                    AssignmentCategoryCombo.SelectedItem = null;
+                CatalogueAssignmentCombo.SelectedItem = null;
 
-            if (string.IsNullOrEmpty(keyId))
-                return;
+                string? keyId = MercKeyboard.SelectedKeyId;
 
-            MercKeyDefinition? definition =
-                MercKeyDefinitions.All.FirstOrDefault(k => k.Id == keyId);
+                if (string.IsNullOrEmpty(keyId))
+                    return;
 
-            if (definition == null)
-                return;
+                MercKeyDefinition? definition =
+                    MercKeyDefinitions.All.FirstOrDefault(k => k.Id == keyId);
 
-            // Start with the physical key's default assignment.
-            byte outputKey = definition.DefaultOutputKey;
-            byte modifiers = definition.DefaultModifiers;
+                if (definition == null)
+                    return;
 
-            // Use the selected profile's override where applicable.
-            if (ProfileList.SelectedItem is MercProfile profile &&
-                !profile.IsDefault &&
-                profile.KeyAssignments.TryGetValue(keyId, out var assignment))
-            {
-                outputKey = assignment.OutputKey;
-                modifiers = assignment.Modifiers;
+                // Start with the physical key's default assignment.
+                byte outputKey = definition.DefaultOutputKey;
+                byte modifiers = definition.DefaultModifiers;
+
+                // Use the selected profile's override where applicable.
+                if (ProfileList.SelectedItem is MercProfile profile &&
+                    !profile.IsDefault &&
+                    profile.KeyAssignments.TryGetValue(keyId, out var assignment))
+                {
+                    outputKey = assignment.OutputKey;
+                    modifiers = assignment.Modifiers;
+                }
+
+                // Find the first matching catalogue entry.
+                MercAssignmentOption? option =
+                    MercAssignmentCatalogue.Find(outputKey, modifiers);
+
+                if (option == null)
+                    return;
+
+                // Selecting the category populates the assignment dropdown.
+                AssignmentCategoryCombo.SelectedItem = option.Category;
+
+                // Select the matching assignment within that category.
+                CatalogueAssignmentCombo.SelectedItem =
+                    CatalogueAssignmentCombo.Items
+                        .OfType<MercAssignmentOption>()
+                        .FirstOrDefault(o =>
+                            o.OutputKey == outputKey &&
+                            o.Modifiers == modifiers);
             }
-
-            // Find the first matching catalogue entry.
-            MercAssignmentOption? option =
-                MercAssignmentCatalogue.Find(outputKey, modifiers);
-
-            if (option == null)
-                return;
-
-            // Selecting the category populates the assignment dropdown.
-            AssignmentCategoryCombo.SelectedItem = option.Category;
-
-            // Select the matching assignment within that category.
-            CatalogueAssignmentCombo.SelectedItem =
-                CatalogueAssignmentCombo.Items
-                    .OfType<MercAssignmentOption>()
-                    .FirstOrDefault(o =>
-                        o.OutputKey == outputKey &&
-                        o.Modifiers == modifiers);
+            finally
+            {
+                _updatingCatalogueSelection = false;
+            }
         }
 
         private void CatalogueAssignmentCombo_SelectionChanged(
         object sender,
         SelectionChangedEventArgs e)
             {
-                if (_isCapturingKey)
-                    return;
+            if (_isCapturingKey || _updatingCatalogueSelection)
+                return;
 
-                if (CatalogueAssignmentCombo.SelectedItem == null)
+            if (CatalogueAssignmentCombo.SelectedItem == null)
                     return;
 
                 _pendingCustomCapture = null;
-                _capturedOption = null;
 
                 CaptureKeyButton.Content = "Capture Key";
             }
@@ -1338,7 +1339,6 @@ namespace MercProfileEditor
                 return;
 
             _isCapturingKey = true;
-            _capturedOption = null;
             _pendingCustomCapture = null;
 
             CaptureKeyButton.Content = "Press a key...";
@@ -1387,7 +1387,6 @@ namespace MercProfileEditor
             if (hidKey == null)
             {
                 _isCapturingKey = false;
-                _capturedOption = null;
 
                 CaptureKeyButton.Content = "Unsupported key";
                 CaptureKeyButton.IsEnabled = true;
@@ -1399,10 +1398,10 @@ namespace MercProfileEditor
             byte modifiers = GetCapturedModifiers();
 
             // Find the matching key and modifier combination.
-            _capturedOption =
+            MercAssignmentOption? capturedOption =
                 MercAssignmentCatalogue.Find(hidKey.Value, modifiers);
 
-            if (_capturedOption == null)
+            if (capturedOption == null)
             {
                 // Keep the captured HID values as a pending custom assignment.
                 _pendingCustomCapture = (hidKey.Value, modifiers);
@@ -1421,10 +1420,10 @@ namespace MercProfileEditor
             }
 
             // Update the catalogue dropdowns.
-            AssignmentCategoryCombo.SelectedItem = _capturedOption.Category;
-            CatalogueAssignmentCombo.SelectedItem = _capturedOption;
+            AssignmentCategoryCombo.SelectedItem = capturedOption.Category;
+            CatalogueAssignmentCombo.SelectedItem = capturedOption;
 
-            CaptureKeyButton.Content = $"Captured: {_capturedOption.Name}";
+            CaptureKeyButton.Content = $"Captured: {capturedOption.Name}";
 
             _isCapturingKey = false;
             CaptureKeyButton.IsEnabled = true;
@@ -1433,7 +1432,6 @@ namespace MercProfileEditor
         private void CancelKeyCapture()
         {
             _isCapturingKey = false;
-            _capturedOption = null;
             _pendingCustomCapture = null;
 
             CaptureKeyButton.Content = "Capture Key";
@@ -1603,7 +1601,6 @@ namespace MercProfileEditor
             UpdateAssignmentControls();
             UpdateCatalogueSelection();
             _pendingCustomCapture = null;
-            _capturedOption = null;
             CaptureKeyButton.Content = "Capture Key";
         }
 

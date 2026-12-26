@@ -192,6 +192,7 @@
                             Height="32"
                             Margin="0,0,0,10"
                             IsEnabled="False"
+                            HorizontalAlignment="Stretch"
                             Click="CaptureKey_Click"/>
 
                         <TextBlock Text="Assignment Category"
@@ -202,12 +203,14 @@
                           Height="30"
                           Margin="0,0,0,10"
                           IsEnabled="False"
+                          HorizontalAlignment="Stretch"
                           SelectionChanged="AssignmentCategoryCombo_SelectionChanged"/>
 
                         <ComboBox x:Name="CatalogueAssignmentCombo"
                           Height="30"
                           Margin="0,0,0,10"
                           IsEnabled="False"
+                          HorizontalAlignment="Stretch"
                           SelectionChanged="CatalogueAssignmentCombo_SelectionChanged"/>
 
                         <Button x:Name="ApplyAssignmentButton"
@@ -215,12 +218,14 @@
                         Height="32"
                         Margin="0,0,0,10"
                         IsEnabled="False"
+                        HorizontalAlignment="Stretch"
                         Click="ApplyAssignment_Click"/>
 
                         <Button x:Name="RestoreDefaultButton"
                         Content="Restore Default"
                         Height="32"
                         IsEnabled="False"
+                        HorizontalAlignment="Stretch"
                         Click="RestoreDefault_Click"/>
 
                     </StackPanel>

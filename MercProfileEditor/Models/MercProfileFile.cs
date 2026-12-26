@@ -4,23 +4,24 @@ namespace MercProfileEditor.Models
 {
     public class MercProfileFile
     {
-        public int FormatVersion { get; set; } = 1;
+        public required int FormatVersion { get; set; }
 
-        public List<MercSavedProfile> Profiles { get; set; } = new();
+        public required List<MercSavedProfile> Profiles { get; set; }
+            = new();
     }
 
     public class MercSavedProfile
     {
-        public string Name { get; set; } = string.Empty;
+        public required string Name { get; set; }
 
-        public Dictionary<string, MercSavedAssignment> KeyAssignments
+        public required Dictionary<string, MercSavedAssignment> KeyAssignments
         { get; set; } = new();
     }
 
     public class MercSavedAssignment
     {
-        public byte OutputKey { get; set; }
+        public required byte OutputKey { get; set; }
 
-        public byte Modifiers { get; set; }
+        public required byte Modifiers { get; set; }
     }
 }
