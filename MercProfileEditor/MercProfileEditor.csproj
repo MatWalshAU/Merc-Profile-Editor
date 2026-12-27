@@ -7,9 +7,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
 	<UseWindowsForms>true</UseWindowsForms>
+	<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+	<ApplicationIcon>Assets\MercProfileEditor.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\MercProfileEditor.ico" />
+  </ItemGroup>
   <ItemGroup>
 	<Using Remove="System.Windows.Forms" />
 	<Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\MercProfileEditor.ico" />
   </ItemGroup>
 </Project>
