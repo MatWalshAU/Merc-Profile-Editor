@@ -23,7 +23,7 @@ The editor runs independently of the keyboard and adapter. You can prepare and s
 
 ## Screenshot
 
-<!-- Add the application screenshot here once uploaded. -->
+![Merc Profile Editor](docs/Merc-Profile-Editor-Main.jpg)
 
 ## Features
 
