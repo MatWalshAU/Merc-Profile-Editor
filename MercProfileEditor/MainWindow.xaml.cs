@@ -1,20 +1,31 @@
 ﻿using MercProfileEditor.Models;
 using MercProfileEditor.Services;
+using Microsoft.Win32;
 using System.Collections.Generic;
-using System.Linq;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.IO;
-using System.Text.Json;
-using Microsoft.Win32;
+using System.Windows.Threading;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement.Window;
 
 namespace MercProfileEditor
 {
     public partial class MainWindow : Window
     {
         private readonly ObservableCollection<MercProfile> _profiles = new();
+        private readonly MercSerialService _serialService = new();
+        private bool _autoConnectEnabled = true;
+        private bool _waitingForReconnect = false;
+        private bool _isDetectingAdapter;
+        private int _connectionStateVersion;
+        private readonly DispatcherTimer _connectionMonitor = new()
+        {
+            Interval = TimeSpan.FromSeconds(2)
+        };
         private bool _isCapturingKey;
         private (byte OutputKey, byte Modifiers)? _pendingCustomCapture;
         private bool _preserveFailedSession;
@@ -24,6 +35,9 @@ namespace MercProfileEditor
         public MainWindow()
         {
             InitializeComponent();
+            _connectionMonitor.Tick += ConnectionMonitor_Tick;
+            _connectionMonitor.Start();
+            Loaded += MainWindow_Loaded;
 
             WindowStartupLocation = WindowStartupLocation.Manual;
 
@@ -48,7 +62,328 @@ namespace MercProfileEditor
             LoadSession();
             UpdateMoveButtons();
         }
+        private async void ValidateProfilesButton_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            if (!_serialService.IsConnected || _isDetectingAdapter)
+                return;
 
+            byte[] payload;
+
+            try
+            {
+                // Validate the current profiles before encoding.
+                MercProfileFile validationFile = CreateProfileFile();
+
+                string? validationError =
+                    ValidateProfileFile(validationFile);
+
+                if (validationError != null)
+                {
+                    MessageBox.Show(
+                        validationError,
+                        "Profile Validation Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                payload = MercMprfEncoder.Encode(_profiles);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "MPRF Encoding Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return;
+            }
+
+            MessageBoxResult confirmation = MessageBox.Show(
+                $"Transfer {payload.Length} bytes to the Merc USB Adapter?\n\n" +
+                "Do not type or use the Merc keyboard during transfer.\n\n" +
+                "The firmware will validate the profiles but will NOT " +
+                "activate or permanently save them.",
+                "Confirm Profile Validation",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+                return;
+
+            // Prevent competing serial operations.
+            _connectionMonitor.Stop();
+
+            ValidateProfilesButton.IsEnabled = false;
+            PingButton.IsEnabled = false;
+            CapsButton.IsEnabled = false;
+            ConnectButton.IsEnabled = false;
+            RefreshPortsButton.IsEnabled = false;
+
+            ConnectionStatusText.Text = "Validating profiles...";
+
+            try
+            {
+                // Execute serial transfer without blocking WPF.
+                var progress = new Progress<string>(status =>
+                {
+                    ConnectionStatusText.Text = status;
+                });
+
+                string response = await Task.Run(() =>
+                    _serialService.ValidateProfiles(payload, progress));
+
+                bool success = response.StartsWith(
+                    "MERC:OK:PROFILES_VALIDATED:",
+                    StringComparison.Ordinal);
+
+                ConnectionStatusText.Text = success
+                    ? "Profiles validated"
+                    : "Profile validation rejected";
+
+                MessageBox.Show(
+                    response,
+                    "Merc Profile Validation Result",
+                    MessageBoxButton.OK,
+                    success
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                ConnectionStatusText.Text = "Validation transfer failed";
+
+                MessageBox.Show(
+                    ex.Message,
+                    "Profile Transfer Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                // Restore connection controls.
+                bool connected = _serialService.IsConnected;
+
+                ConnectButton.IsEnabled = true;
+                PingButton.IsEnabled = connected;
+                CapsButton.IsEnabled = connected;
+                ValidateProfilesButton.IsEnabled = connected;
+
+                ComPortCombo.IsEnabled = !connected;
+                RefreshPortsButton.IsEnabled = !connected;
+
+                _connectionMonitor.Start();
+            }
+        }
+        private void RefreshComPorts()
+        {
+            string? previousSelection = ComPortCombo.SelectedItem as string;
+
+            string[] ports = MercSerialService.GetAvailablePorts();
+
+            ComPortCombo.ItemsSource = ports;
+
+            if (previousSelection != null &&
+                ports.Contains(previousSelection))
+            {
+                ComPortCombo.SelectedItem = previousSelection;
+            }
+            else if (ports.Length > 0)
+            {
+                ComPortCombo.SelectedIndex = 0;
+            }
+        }
+
+        private async void RefreshPorts_Click(object sender, RoutedEventArgs e)
+        {
+            // Prevent overlapping detection attempts.
+            if (_isDetectingAdapter || _serialService.IsConnected)
+                return;
+
+            _isDetectingAdapter = true;
+            RefreshPortsButton.IsEnabled = false;
+            int detectionVersion = _connectionStateVersion;
+
+            try
+            {
+                RefreshComPorts();
+
+                ConnectionStatusText.Text = "Searching for Merc USB Adapter...";
+
+                // Perform WMI enumeration and serial probing
+                // without blocking the WPF interface.
+                string[] verifiedPorts = await Task.Run(() =>
+                {
+                    string[] candidates =
+                        MercSerialService.GetCandidateMercPorts();
+
+                    return candidates
+                        .Where(MercSerialService.VerifyMercAdapter)
+                        .ToArray();
+                });
+                if (detectionVersion != _connectionStateVersion ||
+                    _serialService.IsConnected)
+                {
+                    return;
+                }
+                if (verifiedPorts.Length == 1)
+                {
+                    ComPortCombo.SelectedItem = verifiedPorts[0];
+
+                    if (_autoConnectEnabled)
+                    {
+                        ConnectionStatusText.Text =
+                            $"Merc USB Adapter found ({verifiedPorts[0]})";
+
+                        ConnectButton_Click(
+                            ConnectButton,
+                            new RoutedEventArgs());
+                    }
+                    else
+                    {
+                        ConnectionStatusText.Text = "Disconnected manually";
+                    }
+                }
+                else if (verifiedPorts.Length > 1)
+                {
+                    ConnectionStatusText.Text =
+                        "Multiple Merc adapters found. Select a COM port.";
+                }
+                else
+                {
+                    ConnectionStatusText.Text = _autoConnectEnabled
+                        ? "No Merc USB Adapter detected"
+                        : "Disconnected manually";
+                }
+            }
+            catch (Exception ex)
+            {
+                ConnectionStatusText.Text = "Detection failed";
+
+                MessageBox.Show(
+                    ex.Message,
+                    "Adapter Detection Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                _isDetectingAdapter = false;
+
+                if (!_serialService.IsConnected)
+                    RefreshPortsButton.IsEnabled = true;
+            }
+        }
+
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= MainWindow_Loaded;
+
+            RefreshPorts_Click(
+                RefreshPortsButton,
+                new RoutedEventArgs());
+        }
+
+        private async void ConnectionMonitor_Tick(object? sender, EventArgs e)
+        {
+            // Handle an unexpected USB disconnection.
+            if (ConnectButton.Content?.ToString() == "Disconnect")
+            {
+                if (_serialService.IsConnected)
+                    return;
+
+                try
+                {
+                    _serialService.Disconnect();
+                }
+                catch
+                {
+                    // The device may already be disconnected.
+                }
+
+                ConnectButton.Content = "Connect";
+                ConnectionStatusText.Text = "Adapter disconnected";
+
+                PingButton.IsEnabled = false;
+                CapsButton.IsEnabled = false;
+                ValidateProfilesButton.IsEnabled = false;
+
+                ComPortCombo.IsEnabled = true;
+                RefreshPortsButton.IsEnabled = true;
+
+                _waitingForReconnect = _autoConnectEnabled;
+                return;
+            }
+
+            // Respect manual disconnection and prevent overlapping scans.
+            if (!_autoConnectEnabled ||
+                !_waitingForReconnect ||
+                _isDetectingAdapter)
+            {
+                return;
+            }
+
+            _isDetectingAdapter = true;
+            int detectionVersion = _connectionStateVersion;
+
+            try
+            {
+                // Run USB enumeration and serial verification
+                // without blocking the WPF interface.
+                string[] verifiedPorts = await Task.Run(() =>
+                {
+                    string[] candidates =
+                        MercSerialService.GetCandidateMercPorts();
+
+                    return candidates
+                        .Where(MercSerialService.VerifyMercAdapter)
+                        .ToArray();
+                });
+
+                // Connection state may have changed while scanning.
+                if (detectionVersion != _connectionStateVersion ||
+                    !_autoConnectEnabled ||
+                    !_waitingForReconnect ||
+                    _serialService.IsConnected ||
+                    ConnectButton.Content?.ToString() != "Connect")
+
+                {
+                    return;
+                }
+
+                // Never automatically choose between multiple adapters.
+                if (verifiedPorts.Length != 1)
+                    return;
+
+                RefreshComPorts();
+                ComPortCombo.SelectedItem = verifiedPorts[0];
+
+                ConnectButton_Click(
+                    ConnectButton,
+                    new RoutedEventArgs());
+
+                if (_serialService.IsConnected)
+                {
+                    _waitingForReconnect = false;
+
+                    ConnectionStatusText.Text =
+                        $"Reconnected to {verifiedPorts[0]}";
+                }
+            }
+            catch
+            {
+                // Keep waiting and retry on a later timer tick.
+            }
+            finally
+            {
+                _isDetectingAdapter = false;
+            }
+        }
         private void InitializeProfiles()
         {
             _profiles.Add(new MercProfile
@@ -76,6 +411,118 @@ namespace MercProfileEditor
             {
                 Name = "Racing"
             });
+        }
+
+        private void ConnectButton_Click(object sender, RoutedEventArgs e)
+        {
+            _connectionStateVersion++;
+            if (_serialService.IsConnected)
+            {
+                _autoConnectEnabled = false;
+                try
+                {
+                    _serialService.Disconnect();
+
+                    ConnectButton.Content = "Connect";
+                    ConnectionStatusText.Text = "Disconnected";
+                    PingButton.IsEnabled = false;
+                    CapsButton.IsEnabled = false;
+                    ValidateProfilesButton.IsEnabled = false;
+                    ComPortCombo.IsEnabled = true;
+                    RefreshPortsButton.IsEnabled = true;
+                }
+                catch (Exception ex)
+                {
+                    ConnectionStatusText.Text = "Disconnect error";
+                    MessageBox.Show(
+                        ex.Message,
+                        "Serial Connection Error",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+
+                return;
+            }
+
+            if (ComPortCombo.SelectedItem is not string portName)
+            {
+                MessageBox.Show(
+                    "Please select a COM port.",
+                    "Adapter Connection",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                _serialService.Connect(portName);
+                _autoConnectEnabled = true;
+                ConnectButton.Content = "Disconnect";
+                ConnectionStatusText.Text = $"Connected to {portName}";
+                PingButton.IsEnabled = true;
+                CapsButton.IsEnabled = true;
+                ValidateProfilesButton.IsEnabled = true;
+                ComPortCombo.IsEnabled = false;
+                RefreshPortsButton.IsEnabled = false;
+            }
+            catch (Exception ex)
+            {
+                ConnectionStatusText.Text = "Connection failed";
+
+                MessageBox.Show(
+                    ex.Message,
+                    "Serial Connection Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        private void PingButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string response = _serialService.Ping();
+
+                ConnectionStatusText.Text = "Adapter responding";
+
+                MessageBox.Show(
+                    response,
+                    "Merc Adapter PING",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                ConnectionStatusText.Text = "PING failed";
+
+                MessageBox.Show(
+                    ex.Message,
+                    "Merc Adapter PING Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private void CapsButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string response = _serialService.GetCapabilities();
+
+                MessageBox.Show(
+                    response,
+                    "Merc Adapter Capabilities",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "Capabilities Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         private static readonly string SessionDirectory =
@@ -302,6 +749,8 @@ namespace MercProfileEditor
             object? sender,
             System.ComponentModel.CancelEventArgs e)
         {
+            _connectionMonitor.Stop();
+            _serialService.Dispose();
             // Save profiles unless a failed recovery must be preserved.
             if (!_preserveFailedSession)
             {
@@ -389,6 +838,17 @@ namespace MercProfileEditor
 
         private void AddProfile_Click(object sender, RoutedEventArgs e)
         {
+            if (_profiles.Count(p => !p.IsDefault) >= 8)
+            {
+                MessageBox.Show(
+                    "The Merc USB Adapter supports a maximum of 8 custom profiles.\n\n" +
+                    "Delete an existing custom profile before adding another.",
+                    "Profile Limit Reached",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
             int profileNumber = 1;
             string profileName;
 
@@ -536,6 +996,17 @@ namespace MercProfileEditor
         }
         private void DuplicateProfile_Click(object sender, RoutedEventArgs e)
         {
+            if (_profiles.Count(p => !p.IsDefault) >= 8)
+            {
+                MessageBox.Show(
+                    "The Merc USB Adapter supports a maximum of 8 custom profiles.\n\n" +
+                    "Delete an existing custom profile before duplicating another.",
+                    "Profile Limit Reached",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
             // Check that a profile is selected.
             if (ProfileList.SelectedItem is not MercProfile selectedProfile)
             {
@@ -841,7 +1312,13 @@ namespace MercProfileEditor
 
             if (file.Profiles == null)
                 return "The profile list is missing.";
-
+            if (file.Profiles.Count > 8)
+            {
+                return
+                    "The Merc USB Adapter supports a maximum of " +
+                    "8 custom profiles.\n\n" +
+                    $"This file contains {file.Profiles.Count} profiles.";
+            }
             var names = new HashSet<string>(
                 StringComparer.OrdinalIgnoreCase);
 
@@ -1019,6 +1496,30 @@ namespace MercProfileEditor
                 currentIndex < _profiles.Count - 1;
         }
 
+        private void TestMprfEncoding()
+        {
+            try
+            {
+                byte[] payload = MercMprfEncoder.Encode(_profiles);
+
+                string hex = Convert.ToHexString(payload);
+
+                MessageBox.Show(
+                    $"Payload length: {payload.Length} bytes\n\n" +
+                    $"Hexadecimal data:\n{hex}",
+                    "MPRF Encoding Test",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "MPRF Encoding Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
         private void ExportFirmware_Click(object sender, RoutedEventArgs e)
         {
             try
